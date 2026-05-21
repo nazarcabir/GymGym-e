@@ -1,0 +1,140 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String    @id @default(cuid())
+  name      String
+  email     String    @unique
+  password  String?   // Hashlenmiş şifre
+  role      String    @default("USER") // ADMIN, USER
+  otpCode   String?   // Tek kullanımlık doğrulama kodu
+  otpExpires DateTime? // Kodun son kullanma tarihi
+  otpCreatedAt DateTime? // Kodun oluşturulma tarihi (spam koruması için)
+  phone     String?
+  age       Int?
+  gender    String?   // "kadın", "erkek"
+  weight    Float?
+  height    Float?
+  balance   Float     @default(0) // Cüzdan bakiyesi
+  fitPoints Int       @default(0) // XP / Puan sistemi
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  bookings      Booking[]
+  awards        Award[]
+  notifications Notification[]
+  transactions  Transaction[]
+}
+
+model Transaction {
+  id        String   @id @default(cuid())
+  amount    Float
+  type      String   // "PAYMENT", "REFUND", "TOPUP"
+  method    String   // "CARD", "TRANSFER", "WALLET"
+  status    String   @default("completed")
+  createdAt DateTime @default(now())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  bookingId String?
+}
+
+model Award {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   // "small", "special", "premium", "vip"
+  points    Int
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  description String
+  image       String
+  level       String    @default("orta") // genel zorluk
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  classes     Class[]
+}
+
+model Instructor {
+  id          String    @id @default(cuid())
+  name        String
+  role        String    // Örn: "High-Performance Coach"
+  bio         String?
+  motto       String?
+  experience  String?   // Örn: "12+ Yıl"
+  image       String
+  rating      Float     @default(5.0)
+  totalClasses Int      @default(0)
+  history     String?   // Kariyer geçmişi
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  classes     Class[]
+}
+
+model Class {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String
+  duration    Int       // dakika
+  capacity    Int
+  price       Float     @default(0) // Ücret (Ciro takibi için)
+  instructorId String
+  instructor  Instructor @relation(fields: [instructorId], references: [id])
+  idealStudent    String?   // Kimler için uygun?
+  calories        Int?      // Yakılan ortalama kalori
+  image           String
+  categoryId      String
+  category        Category  @relation(fields: [categoryId], references: [id])
+  level           String    @default("orta") // kolay, orta, zor
+  points          Int       @default(10)
+  week            String?   // örn: "Hafta 1"
+  isCancelled     Boolean   @default(false)
+  cancelReason    String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  bookings        Booking[]
+}
+
+model Booking {
+  id        String   @id @default(cuid())
+  date      String   // YYYY-MM-DD formatı
+  time      String   // HH:MM formatı
+  status    String   @default("active") // active, cancelled
+  paymentStatus String @default("pending") // pending, paid
+  paymentMethod String? // CARD, WALLET, TRANSFER
+  pricePaid Float    @default(0) // Rezervasyon anındaki ücret
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  userId    String
+  classId   String
+  user      User     @relation(fields: [userId], references: [id])
+  class     Class    @relation(fields: [classId], references: [id])
+
+  @@unique([classId, date, time, userId])
+}
+
+model Notification {
+  id           String   @id @default(cuid())
+  title        String
+  message      String
+  type         String   // "CANCELLED", "TIME_CHANGED", "NEW_CLASS", "GENERAL"
+  read         Boolean  @default(false)
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  cancelReason String?
+  createdAt    DateTime @default(now())
+}
